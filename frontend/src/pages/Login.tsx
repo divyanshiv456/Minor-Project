@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Mail, ShieldCheck, Stethoscope, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { extractApiErrorMessage } from '../services/api';
 import { TranslationKey } from '../translations';
 
 const DEMO_ACCOUNTS: Array<{
@@ -68,10 +69,7 @@ export const Login: React.FC = () => {
       else if (res.user.role === 'staff') navigate('/staff');
       else navigate('/patient');
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        t('loginFailed');
-      setError(msg);
+      setError(extractApiErrorMessage(err, t('loginFailed'), t('networkOrCorsErr')));
     } finally {
       setSubmitting(false);
     }

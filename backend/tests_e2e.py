@@ -179,13 +179,33 @@ def test_ocr_edge_cases():
 
 
 def run_all_tests():
+    from app.utils.config import Settings
+
+    assert Settings(CORS_ORIGINS='["https://minor-project-sandy.vercel.app/"]').cors_origins_list == [
+        "https://minor-project-sandy.vercel.app"
+    ]
+    assert Settings(CORS_ORIGINS='"https://minor-project-sandy.vercel.app/", http://localhost:5173/').cors_origins_list == [
+        "https://minor-project-sandy.vercel.app",
+        "http://localhost:5173",
+    ]
+
     test_raw_ocr_prescription_parsing()
     test_ocr_edge_cases()
     with TestClient(app) as client:
-        # 1. Health check
+        # 1. Health check + CORS preflight for deployed Vercel origin
         r = client.get("/api/health")
         assert r.status_code == 200, r.text
         assert r.json()["status"] == "ok"
+        cors_pre = client.options(
+            "/api/auth/register",
+            headers={
+                "Origin": "https://minor-project-sandy.vercel.app",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert cors_pre.status_code == 200, cors_pre.text
+        assert cors_pre.headers.get("access-control-allow-origin") == "https://minor-project-sandy.vercel.app"
 
         # 2. Seeded demo logins + role checks
         doc_login = client.post(
@@ -221,6 +241,7 @@ def run_all_tests():
 
         reg = client.post(
             "/api/auth/register",
+            headers={"Origin": "https://minor-project-sandy.vercel.app"},
             json={
                 "email": "newpatient@example.com",
                 "password": "Password@123",
@@ -228,14 +249,38 @@ def run_all_tests():
                 "age": 48,
                 "gender": "Female",
                 "phone": "9998887771",
+                "blood_group": None,
+                "address": None,
+                "emergency_contact": None,
                 "preferred_language": "hi",
                 "consent_given": True,
+                "consent_scope": "pre_consultation_history_and_ocr",
             },
         )
         assert reg.status_code == 201, reg.text
+        assert reg.headers.get("access-control-allow-origin") == "https://minor-project-sandy.vercel.app"
+        assert client.get("/api/patients/me", headers={"Authorization": f"Bearer {reg.json()['access_token']}"}).status_code == 200
         pat_token = reg.json()["access_token"]
         pat_id = reg.json()["patient_id"]
         pat_hdr = {"Authorization": f"Bearer {pat_token}"}
+
+        # Verify initial consent history + consent update/withdraw round-trip
+        ch1 = client.get("/api/auth/consent/history", headers=pat_hdr)
+        assert ch1.status_code == 200 and len(ch1.json()) == 1 and ch1.json()[0]["consent_given"] is True
+        c_wd = client.post(
+            "/api/auth/consent",
+            headers=pat_hdr,
+            json={"consent_given": False, "consent_scope": "pre_consultation_history_and_ocr", "language": "hi"},
+        )
+        assert c_wd.status_code == 201 and c_wd.json()["consent_given"] is False
+        ch2 = client.get("/api/auth/consent/history", headers=pat_hdr)
+        assert ch2.status_code == 200 and len(ch2.json()) == 2 and ch2.json()[0]["consent_given"] is False
+        c_ok = client.post(
+            "/api/auth/consent",
+            headers=pat_hdr,
+            json={"consent_given": True, "consent_scope": "pre_consultation_history_and_ocr", "language": "hi"},
+        )
+        assert c_ok.status_code == 201 and c_ok.json()["consent_given"] is True
 
         # Role isolation: patient cannot access doctor dashboard or acknowledge alerts
         assert client.get("/api/doctors/dashboard", headers=pat_hdr).status_code == 403

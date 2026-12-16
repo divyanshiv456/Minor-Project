@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { translateClinicalTerm, translateStatus } from '../translations';
+import { translateAlertRule, translateClinicalTerm, translateStatus } from '../translations';
 import { TriageAlert } from '../types';
 
 interface Props {
@@ -17,6 +17,15 @@ export const ExplainableAlertCard: React.FC<Props> = ({
 }) => {
   const { language, t } = useLanguage();
   const isRed = alert.alert_level === 'RED';
+  const localizedAlert = translateAlertRule(
+    language,
+    alert.rule_code,
+    alert.matched_rule_title,
+    alert.explanation,
+    alert.recommended_action,
+    alert.disclaimer,
+    alert.triggering_symptoms || []
+  );
 
   return (
     <div
@@ -45,7 +54,7 @@ export const ExplainableAlertCard: React.FC<Props> = ({
                 </span>
               )}
             </div>
-            <h4 className="font-semibold text-slate-900 mt-1">{alert.matched_rule_title}</h4>
+            <h4 className="font-semibold text-slate-900 mt-1">{localizedAlert.title}</h4>
           </div>
         </div>
 
@@ -89,13 +98,13 @@ export const ExplainableAlertCard: React.FC<Props> = ({
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               {t('reasonRuleExplanation')}
             </div>
-            <p className="text-slate-800 mt-0.5">{alert.explanation}</p>
+            <p className="text-slate-800 mt-0.5">{localizedAlert.explanation}</p>
           </div>
           <div>
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               {t('recommendedEscalation')}
             </div>
-            <p className="font-medium text-slate-900 mt-0.5">{alert.recommended_action}</p>
+            <p className="font-medium text-slate-900 mt-0.5">{localizedAlert.action}</p>
           </div>
         </div>
       </div>
@@ -112,7 +121,7 @@ export const ExplainableAlertCard: React.FC<Props> = ({
           </span>
         )}
       </div>
-      <p className="mt-1 text-[11px] text-slate-500 italic">{alert.disclaimer}</p>
+      <p className="mt-1 text-[11px] text-slate-500 italic">{localizedAlert.disclaimer}</p>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { extractApiErrorMessage } from '../services/api';
 import { translateGender } from '../translations';
 
 export const PatientRegistration: React.FC = () => {
@@ -37,16 +38,20 @@ export const PatientRegistration: React.FC = () => {
     try {
       await register({
         ...form,
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        blood_group: form.blood_group.trim() || null,
+        address: form.address.trim() || null,
+        emergency_contact: form.emergency_contact.trim() || null,
         age: Number(form.age),
         preferred_language: form.preferred_language,
+        consent_scope: 'pre_consultation_history_and_ocr',
       });
       setLanguage(form.preferred_language as 'en' | 'hi');
       navigate('/patient');
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        t('regFailed');
-      setError(msg);
+      setError(extractApiErrorMessage(err, t('regFailed'), t('networkOrCorsErr')));
     } finally {
       setSubmitting(false);
     }

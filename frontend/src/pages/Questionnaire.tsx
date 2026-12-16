@@ -5,7 +5,7 @@ import { ClinicalSummaryPanel } from '../components/ClinicalSummaryPanel';
 import { useLanguage } from '../context/LanguageContext';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { api } from '../services/api';
-import { translateStatus } from '../translations';
+import { translateClinicalTerm, translateStatus } from '../translations';
 import { ClinicalSummary, QuestionnaireConfig, QueueToken, TriageAlert } from '../types';
 
 interface ActiveVisitInfo {
@@ -447,7 +447,7 @@ export const Questionnaire: React.FC = () => {
                     {t('tokenSummaryBanner', {
                       token: result.queue_token.token_number,
                       min: result.queue_token.estimated_wait_minutes,
-                      room: result.queue_token.assigned_room,
+                      room: translateClinicalTerm(language, result.queue_token.assigned_room),
                     })}
                   </div>
                 )}

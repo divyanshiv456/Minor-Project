@@ -2,7 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Eye, FileWarning, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../services/api';
-import { translateClinicalTerm, translateDocType, translateGender, translateStatus } from '../translations';
+import {
+  translateClinicalTerm,
+  translateDocType,
+  translateGender,
+  translateStatus,
+  translateUncertainField,
+} from '../translations';
 import {
   InvestigationItem,
   MedicalDocument,
@@ -202,13 +208,18 @@ export const OcrVerificationPanel: React.FC<Props> = ({ doc, canVerify, onUpdate
         </div>
       </div>
 
-      {ext && ext.uncertain_fields.length > 0 && !isVerified && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-900 flex items-start gap-2">
-          <FileWarning className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-semibold">{t('flaggedNeedsVerification')} </span>
-            {ext.uncertain_fields.join(' · ')}
+      {!isVerified && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-900 space-y-1">
+          <div className="flex items-start gap-2 font-medium">
+            <FileWarning className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <span>{t('ocrUnverifiedNotice')}</span>
           </div>
+          {ext && ext.uncertain_fields.length > 0 && (
+            <div className="pl-6">
+              <span className="font-semibold">{t('flaggedNeedsVerification')} </span>
+              {ext.uncertain_fields.map((f) => translateUncertainField(language, f)).join(' · ')}
+            </div>
+          )}
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -29,7 +30,26 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> List[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        raw = (self.CORS_ORIGINS or "").strip()
+        if not raw:
+            return []
+
+        items: List[str]
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+                items = [str(x) for x in parsed] if isinstance(parsed, list) else [raw]
+            except json.JSONDecodeError:
+                items = raw.strip("[]").split(",")
+        else:
+            items = raw.replace(";", ",").replace("\n", ",").split(",")
+
+        cleaned: List[str] = []
+        for item in items:
+            origin = item.strip().strip('"').strip("'").rstrip("/")
+            if origin and origin not in cleaned:
+                cleaned.append(origin)
+        return cleaned
 
     @property
     def upload_path(self) -> Path:

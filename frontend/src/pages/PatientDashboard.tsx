@@ -15,8 +15,17 @@ import { ClinicalSummaryPanel } from '../components/ClinicalSummaryPanel';
 import { TriageBadge } from '../components/TriageBadge';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../services/api';
-import { translateGender, translateStatus } from '../translations';
+import { translateClinicalTerm, translateGender, translateStatus } from '../translations';
 import { ClinicalSummary, PatientProfile, QueueToken } from '../types';
+
+interface ConsentHistoryItem {
+  id: number;
+  consent_version: string;
+  consent_given: boolean;
+  consent_scope: string;
+  language: string;
+  consented_at: string;
+}
 
 export const PatientDashboard: React.FC = () => {
   const { language, t } = useLanguage();
@@ -25,6 +34,8 @@ export const PatientDashboard: React.FC = () => {
   const [latestSummary, setLatestSummary] = useState<ClinicalSummary | null>(null);
   const [consentActive, setConsentActive] = useState(false);
   const [consentedAt, setConsentedAt] = useState<string | null>(null);
+  const [consentHistory, setConsentHistory] = useState<ConsentHistoryItem[]>([]);
+  const [showConsentHistory, setShowConsentHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,14 +57,16 @@ export const PatientDashboard: React.FC = () => {
       const [profRes, tokRes, consentRes, activeVisitRes] = await Promise.all([
         api.get<PatientProfile>('/api/patients/me'),
         api.get<QueueToken | null>('/api/queue/my-token'),
-        api.get<Array<{ consent_given: boolean; consented_at?: string }>>('/api/auth/consent/history'),
+        api.get<ConsentHistoryItem[]>('/api/auth/consent/history'),
         api.get<{ visit_id: number } | null>('/api/questionnaire/active-visit'),
       ]);
       const p = profRes.data;
       setProfile(p);
       setToken(tokRes.data);
-      setConsentActive(Boolean(consentRes.data?.[0]?.consent_given));
-      setConsentedAt(consentRes.data?.[0]?.consented_at || null);
+      const historyList = consentRes.data || [];
+      setConsentHistory(historyList);
+      setConsentActive(Boolean(historyList[0]?.consent_given));
+      setConsentedAt(historyList[0]?.consented_at || null);
       setPhone(p.phone || '');
       setBloodGroup(p.blood_group || '');
       setAddress(p.address || '');
@@ -111,10 +124,10 @@ export const PatientDashboard: React.FC = () => {
     }
   };
 
-  const handleConfirmConsent = async () => {
+  const handleConsentChange = async (given: boolean) => {
     try {
       await api.post('/api/auth/consent', {
-        consent_given: true,
+        consent_given: given,
         consent_scope: 'pre_consultation_history_and_ocr',
         language,
       });
@@ -189,7 +202,7 @@ export const PatientDashboard: React.FC = () => {
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <div className="text-[11px] text-slate-500 uppercase">{t('assignedRoom')}</div>
                   <div className="text-sm font-semibold text-navy-900 mt-1.5">
-                    {token.assigned_room}
+                    {translateClinicalTerm(language, token.assigned_room)}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {translateStatus(language, token.status)}
@@ -219,9 +232,13 @@ export const PatientDashboard: React.FC = () => {
                 <ShieldCheck className="w-4 h-4 text-teal-600" />
                 <span>{t('consentTitle')}</span>
               </div>
-              {consentActive && (
+              {consentActive ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
                   <CheckCircle2 className="w-3 h-3" /> {t('consentGivenBadge')}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                  {t('consentWithdrawnBadge')}
                 </span>
               )}
             </div>
@@ -231,14 +248,62 @@ export const PatientDashboard: React.FC = () => {
                 {t('consentRecordedAt', { time: new Date(consentedAt).toLocaleString() })}
               </p>
             )}
-            {!consentActive && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {!consentActive ? (
+                <button
+                  type="button"
+                  onClick={() => handleConsentChange(true)}
+                  className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700"
+                >
+                  {t('consentAgreeBtn')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleConsentChange(false)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 text-[11px] font-medium hover:bg-slate-50"
+                >
+                  {t('consentWithdrawBtn')}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleConfirmConsent}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold"
+                onClick={() => setShowConsentHistory((v) => !v)}
+                className="px-2.5 py-1 rounded-lg border border-navy-200 bg-navy-50/70 text-navy-800 text-[11px] font-medium hover:bg-navy-100"
               >
-                {t('consentAgreeBtn')}
+                {t('consentHistoryBtn', { count: consentHistory.length })}
               </button>
+            </div>
+            {showConsentHistory && (
+              <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1.5 max-h-36 overflow-y-auto text-[11px]">
+                {consentHistory.length === 0 ? (
+                  <p className="text-slate-500">{t('noConsentHistory')}</p>
+                ) : (
+                  consentHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 border-b border-slate-200/70 last:border-0 pb-1 last:pb-0"
+                    >
+                      <div>
+                        <span
+                          className={`font-semibold ${
+                            item.consent_given ? 'text-teal-700' : 'text-amber-700'
+                          }`}
+                        >
+                          {item.consent_given ? t('consentAgreed') : t('consentWithdrawn')}
+                        </span>{' '}
+                        · <span className="text-slate-600">{t('consentScopeLabel')}</span>{' '}
+                        <span className="text-slate-400">
+                          ({t('consentVersionLabel')} {item.consent_version}, {item.language.toUpperCase()})
+                        </span>
+                      </div>
+                      <span className="text-slate-400 whitespace-nowrap">
+                        {new Date(item.consented_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             )}
           </div>
 

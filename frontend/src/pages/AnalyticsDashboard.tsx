@@ -227,7 +227,7 @@ export const AnalyticsDashboard: React.FC = () => {
                 <div>
                   <span className="font-mono font-semibold text-navy-900">{log.action}</span>
                   <span className="text-slate-500 ml-2">
-                    ({log.actor_role ? translateRole(language, log.actor_role) : 'system'})
+                    ({translateRole(language, log.actor_role || 'system')})
                   </span>
                 </div>
                 <span className="text-slate-400">

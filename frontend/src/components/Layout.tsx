@@ -43,6 +43,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           { to: '/analytics', label: t('navAnalytics'), icon: BarChart3 },
         ];
 
+  const roleBadgeClass =
+    role === 'doctor'
+      ? 'bg-navy-50 text-navy-800 border-navy-200'
+      : role === 'staff'
+      ? 'bg-amber-50 text-amber-800 border-amber-200'
+      : 'bg-teal-50 text-teal-700 border-teal-200';
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -68,7 +75,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <div>
               <div className="font-semibold text-navy-900 leading-tight flex items-center gap-2">
                 <span>{t('appTitle')}</span>
-                <span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 font-medium">
+                <span
+                  className={`text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full border font-medium ${roleBadgeClass}`}
+                >
                   {translateRole(language, role)}
                 </span>
               </div>
@@ -158,6 +167,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">{children}</main>
+
+      <footer className="border-t border-slate-200 bg-white text-[11px] text-slate-500 py-3 px-4">
+        <div className="max-w-7xl mx-auto text-center">{t('footerNotice')}</div>
+      </footer>
     </div>
   );
 };

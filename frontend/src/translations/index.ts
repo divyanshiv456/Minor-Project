@@ -82,6 +82,8 @@ const en = {
   regSubmit: 'Register & Continue',
   regSubmitting: 'Registering...',
   regFailed: 'Registration failed.',
+  networkOrCorsErr:
+    'Unable to reach CareBridge server (network or CORS blocked). Please wait a moment if the server is waking up and try again.',
   placeholderBloodGroup: 'e.g., O+',
   placeholderAddress: 'City / Locality',
   placeholderEmergency: 'Name & Phone',
@@ -97,8 +99,20 @@ const en = {
     'I consent to CareBridge collecting my symptom history and uploaded medical records solely to prepare a pre-consultation summary for my attending doctor. I understand this system does not provide diagnosis or treatment.',
   consentGivenBadge: 'Active Consent Recorded',
   consentAgreeBtn: 'Record / Confirm Consent',
+  consentWithdrawBtn: 'Withdraw Consent',
+  consentWithdrawnBadge: 'Consent Withdrawn',
+  consentHistoryBtn: 'Consent History ({count})',
+  consentAgreed: 'Agreed',
+  consentWithdrawn: 'Withdrawn',
+  consentScopeLabel: 'Pre-Consultation History & OCR',
+  consentVersionLabel: 'Version',
+  noConsentHistory: 'No consent records found.',
   consentRecordedAt: 'Recorded: {time}',
   consentUpdateErr: 'Unable to update consent record.',
+  footerNotice:
+    'CareBridge — Assistive Pre-Consultation Patient History Digitization & OPD Management System. Requires clinician verification.',
+  ocrUnverifiedNotice:
+    'Unverified OCR draft — requires clinician confirmation before clinical use.',
   profileTitle: 'Patient Profile & Medical History',
   uhid: 'UHID',
   age: 'Age',
@@ -501,6 +515,8 @@ const hi: Record<TranslationKey, string> = {
   regSubmit: 'पंजीकरण करें और आगे बढ़ें',
   regSubmitting: 'पंजीकरण हो रहा है...',
   regFailed: 'पंजीकरण विफल रहा।',
+  networkOrCorsErr:
+    'CareBridge सर्वर से संपर्क नहीं हो सका (नेटवर्क या CORS त्रुटि)। यदि सर्वर प्रारंभ हो रहा है तो कृपया थोड़ा प्रतीक्षा कर पुनः प्रयास करें।',
   placeholderBloodGroup: 'उदा., O+',
   placeholderAddress: 'शहर / क्षेत्र',
   placeholderEmergency: 'नाम और फ़ोन नंबर',
@@ -516,8 +532,20 @@ const hi: Record<TranslationKey, string> = {
     'मैं अपने डॉक्टर के लिए परामर्श-पूर्व सारांश तैयार करने हेतु अपने लक्षणों और चिकित्सा दस्तावेजों को एकत्र करने की सहमति देता/देती हूँ। मैं समझता/समझती हूँ कि यह प्रणाली निदान या उपचार प्रदान नहीं करती है।',
   consentGivenBadge: 'सक्रिय सहमति दर्ज',
   consentAgreeBtn: 'सहमति दर्ज / पुष्टि करें',
+  consentWithdrawBtn: 'सहमति वापस लें',
+  consentWithdrawnBadge: 'सहमति वापस ली गई',
+  consentHistoryBtn: 'सहमति इतिहास ({count})',
+  consentAgreed: 'सहमत',
+  consentWithdrawn: 'वापस ली गई',
+  consentScopeLabel: 'परामर्श-पूर्व इतिहास और OCR',
+  consentVersionLabel: 'संस्करण',
+  noConsentHistory: 'कोई सहमति रिकॉर्ड उपलब्ध नहीं है।',
   consentRecordedAt: 'दर्ज समय: {time}',
   consentUpdateErr: 'सहमति रिकॉर्ड अपडेट नहीं हो सका।',
+  footerNotice:
+    'CareBridge — सहायक परामर्श-पूर्व रोगी स्वास्थ्य इतिहास डिजिटलीकरण और ओपीडी प्रबंधन प्रणाली। डॉक्टर द्वारा सत्यापन अनिवार्य है।',
+  ocrUnverifiedNotice:
+    'असत्यापित OCR ड्राफ्ट — क्लिनिकल उपयोग से पहले डॉक्टर द्वारा सत्यापन आवश्यक है।',
   profileTitle: 'रोगी प्रोफ़ाइल और चिकित्सा इतिहास',
   uhid: 'यूएचआईडी',
   age: 'आयु',
@@ -1008,14 +1036,15 @@ export function translateRole(language: Language, role?: string | null): string 
   if (role === 'patient') return language === 'hi' ? 'रोगी' : 'Patient';
   if (role === 'doctor') return language === 'hi' ? 'डॉक्टर' : 'Doctor';
   if (role === 'staff') return language === 'hi' ? 'ओपीडी स्टाफ' : 'OPD Staff';
+  if (role === 'system') return language === 'hi' ? 'सिस्टम' : 'System';
   return role || '';
 }
 
 export function translateGender(language: Language, gender?: string | null): string {
   if (!gender) return '';
   const low = gender.trim().toLowerCase();
-  if (low === 'male') return language === 'hi' ? 'पुरुष' : 'Male';
-  if (low === 'female') return language === 'hi' ? 'महिला' : 'Female';
+  if (low === 'male' || low === 'm') return language === 'hi' ? 'पुरुष' : 'Male';
+  if (low === 'female' || low === 'f') return language === 'hi' ? 'महिला' : 'Female';
   if (low === 'other') return language === 'hi' ? 'अन्य' : 'Other';
   return gender;
 }
@@ -1023,7 +1052,110 @@ export function translateGender(language: Language, gender?: string | null): str
 export function translateClinicalTerm(language: Language, val?: string | null): string {
   if (!val) return '';
   const trimmed = val.trim();
+  if (trimmed.toLowerCase().startsWith('severity:')) {
+    const rawSev = trimmed.slice('severity:'.length).trim();
+    const sevLabel = translateClinicalTerm(language, rawSev);
+    return language === 'hi' ? `गंभीरता: ${sevLabel}` : `Severity: ${sevLabel}`;
+  }
   const hit = CLINICAL_TERM_LABELS[trimmed.toLowerCase()];
   if (hit) return hit[language];
   return trimmed;
+}
+
+const ALERT_RULE_TRANSLATIONS: Record<
+  string,
+  { title: string; action: string; explanationPrefix: string }
+> = {
+  RED_CHEST_CARDIOPULMONARY: {
+    title: 'हृदय-श्वसन चेतावनी लक्षणों के साथ सीने में बेचैनी',
+    action: 'तत्काल स्टाफ ध्यान और मानव क्लिनिकल ट्राइएज।',
+    explanationPrefix: 'रोगी के उत्तरों से पूर्व-निर्धारित उच्च-प्राथमिकता चेतावनी नियम मेल खाया',
+  },
+  RED_SEVERE_BREATHING: {
+    title: 'ऑक्सीजन कमी / कष्ट संकेतकों के साथ तीव्र सांस लेने की कठिनाई',
+    action: 'तत्काल स्टाफ ध्यान, SpO2 जांच और मानव क्लिनिकल ट्राइएज।',
+    explanationPrefix: 'रोगी के बताए लक्षणों से पूर्व-निर्धारित श्वसन चेतावनी नियम मेल खाया',
+  },
+  RED_NEURO_DEFICIT: {
+    title: 'तंत्रिका संबंधी चेतावनी लक्षण (कमजोरी / बोलने में कठिनाई / बेहोशी)',
+    action: 'तत्काल स्टाफ ध्यान और मानव क्लिनिकल मूल्यांकन।',
+    explanationPrefix: 'रोगी के उत्तरों से पूर्व-निर्धारित न्यूरोलॉजिकल चेतावनी नियम मेल खाया',
+  },
+  RED_GI_BLEEDING: {
+    title: 'पाचन तंत्र से रक्तस्राव चेतावनी लक्षण',
+    action: 'तत्काल स्टाफ ध्यान और मानव क्लिनिकल ट्राइएज।',
+    explanationPrefix: 'रोगी के बताए लक्षणों से पूर्व-निर्धारित जठरांत्र चेतावनी नियम मेल खाया',
+  },
+  AMBER_FEVER_BREATHING: {
+    title: 'सांस फूलने के साथ बुखार या खांसी',
+    action: 'प्राथमिकता नर्सिंग/डॉक्टर स्क्रीनिंग और वाइटल जांच।',
+    explanationPrefix: 'सांस की तकलीफ के साथ बुखार/श्वसन लक्षणों का प्राथमिकता समीक्षा नियम मेल खाया',
+  },
+  AMBER_SEVERE_PRESENTATION: {
+    title: 'रोगी द्वारा बताई गई गंभीर लक्षण तीव्रता',
+    action: 'क्लिनिकल तात्कालिकता तय करने हेतु प्राथमिकता स्टाफ मूल्यांकन।',
+    explanationPrefix: 'रोगी ने इस समस्या के लिए गंभीर लक्षण तीव्रता दर्ज की',
+  },
+};
+
+export function translateAlertRule(
+  language: Language,
+  ruleCode: string,
+  fallbackTitle: string,
+  fallbackExplanation: string,
+  fallbackAction: string,
+  fallbackDisclaimer: string,
+  triggeringSymptoms: string[]
+) {
+  if (language !== 'hi') {
+    return {
+      title: fallbackTitle,
+      explanation: fallbackExplanation,
+      action: fallbackAction,
+      disclaimer: fallbackDisclaimer,
+    };
+  }
+  const hiRule = ALERT_RULE_TRANSLATIONS[ruleCode];
+  const symList = triggeringSymptoms.map((s) => translateClinicalTerm('hi', s)).join(', ');
+  return {
+    title: hiRule ? hiRule.title : fallbackTitle,
+    explanation: hiRule
+      ? `${hiRule.explanationPrefix}${symList ? ` (${symList})` : ''}।`
+      : fallbackExplanation,
+    action: hiRule ? hiRule.action : fallbackAction,
+    disclaimer:
+      'प्रदर्शन हेतु नियम-आधारित ट्राइएज अलर्ट (क्लिनिकल रूप से मान्य नहीं)। यह कभी भी डॉक्टर के निर्णय का स्थान नहीं लेता।',
+  };
+}
+
+export function translateUncertainField(language: Language, raw: string): string {
+  if (language !== 'hi') return raw;
+  const trimmed = raw.trim();
+  const staticMap: Record<string, string> = {
+    'Document text could not be automatically extracted. Needs Verification.':
+      'दस्तावेज़ का पाठ स्वतः नहीं निकाला जा सका। सत्यापन आवश्यक है।',
+    'Patient Name (Needs Verification)': 'रोगी का नाम (सत्यापन आवश्यक)',
+    'Report Date (Needs Verification)': 'रिपोर्ट दिनांक (सत्यापन आवश्यक)',
+    'Prescription Date (Needs Verification)': 'पर्चे की दिनांक (सत्यापन आवश्यक)',
+    'Laboratory investigation values were not clearly detected. Needs Verification.':
+      'लैब जांच के मान स्पष्ट रूप से नहीं पहचाने जा सके। सत्यापन आवश्यक है।',
+    'Doctor Name (Needs Verification)': 'डॉक्टर का नाम (सत्यापन आवश्यक)',
+    'Medicines could not be structured automatically (Needs Verification)':
+      'दवाइयाँ स्वतः व्यवस्थित नहीं की जा सकीं (सत्यापन आवश्यक)',
+  };
+  if (staticMap[trimmed]) return staticMap[trimmed];
+
+  const m = trimmed.match(/^(Value|Unit|Strength|Frequency|Duration) for (.+?) \(Needs Verification\)$/i);
+  if (m) {
+    const kindMap: Record<string, string> = {
+      value: 'मान',
+      unit: 'इकाई',
+      strength: 'मात्रा',
+      frequency: 'आवृत्ति',
+      duration: 'अवधि',
+    };
+    const kind = kindMap[m[1].toLowerCase()] || m[1];
+    return `${m[2]} के लिए ${kind} (सत्यापन आवश्यक)`;
+  }
+  return trimmed.replace(/\(Needs Verification\)/gi, '(सत्यापन आवश्यक)');
 }
