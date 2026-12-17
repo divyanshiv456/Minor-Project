@@ -192,7 +192,10 @@ def run_all_tests():
     test_raw_ocr_prescription_parsing()
     test_ocr_edge_cases()
     with TestClient(app) as client:
-        # 1. Health check + CORS preflight for deployed Vercel origin
+        # 1. Health check + root probe + CORS preflight for deployed Vercel origin
+        root_res = client.get("/")
+        assert root_res.status_code == 200 and root_res.json()["status"] == "ok", root_res.text
+
         r = client.get("/api/health")
         assert r.status_code == 200, r.text
         assert r.json()["status"] == "ok"
@@ -260,6 +263,32 @@ def run_all_tests():
         assert reg.status_code == 201, reg.text
         assert reg.headers.get("access-control-allow-origin") == "https://minor-project-sandy.vercel.app"
         assert client.get("/api/patients/me", headers={"Authorization": f"Bearer {reg.json()['access_token']}"}).status_code == 200
+
+        # Duplicate email & case-insensitive login check with CORS headers
+        dup_reg = client.post(
+            "/api/auth/register",
+            headers={"Origin": "https://minor-project-sandy.vercel.app"},
+            json={
+                "email": "NEWPATIENT@example.com",
+                "password": "Password@123",
+                "full_name": "Kavita Rao",
+                "age": 48,
+                "gender": "Female",
+                "phone": "9998887771",
+                "preferred_language": "hi",
+                "consent_given": True,
+            },
+        )
+        assert dup_reg.status_code == 409, dup_reg.text
+        assert dup_reg.headers.get("access-control-allow-origin") == "https://minor-project-sandy.vercel.app"
+
+        ci_login = client.post(
+            "/api/auth/login",
+            headers={"Origin": "https://minor-project-sandy.vercel.app"},
+            json={"email": " NewPatient@Example.COM ", "password": "Password@123"},
+        )
+        assert ci_login.status_code == 200, ci_login.text
+        assert ci_login.headers.get("access-control-allow-origin") == "https://minor-project-sandy.vercel.app"
         pat_token = reg.json()["access_token"]
         pat_id = reg.json()["patient_id"]
         pat_hdr = {"Authorization": f"Bearer {pat_token}"}
@@ -570,6 +599,23 @@ def run_all_tests():
         an = client.get("/api/analytics/overview", headers=staff_hdr)
         assert an.status_code == 200
         assert an.json()["summary"]["total_registered_patients"] >= 6
+
+    # 9. Verify unhandled 500 errors retain CORS headers for the Vercel frontend
+    def _boom():
+        raise RuntimeError("synthetic failure")
+
+    app.add_api_route("/api/_test_boom", _boom, methods=["GET"])
+    try:
+        with TestClient(app, raise_server_exceptions=False) as err_client:
+            err_res = err_client.get(
+                "/api/_test_boom",
+                headers={"Origin": "https://minor-project-sandy.vercel.app"},
+            )
+            assert err_res.status_code == 500, err_res.text
+            assert err_res.headers.get("access-control-allow-origin") == "https://minor-project-sandy.vercel.app"
+            assert "detail" in err_res.json()
+    finally:
+        app.router.routes.pop()
 
     print("ALL E2E INTEGRATION TESTS PASSED SUCCESSFULLY!")
 

@@ -7,7 +7,7 @@ import { extractApiErrorMessage } from '../services/api';
 import { translateGender } from '../translations';
 
 export const PatientRegistration: React.FC = () => {
-  const { register } = useAuth();
+  const { register, serverWaking } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
@@ -75,6 +75,11 @@ export const PatientRegistration: React.FC = () => {
           </Link>
         </div>
 
+        {serverWaking && (
+          <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+            {t('serverWakingUp')}
+          </div>
+        )}
         {error && (
           <div className="mt-4 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
             {error}

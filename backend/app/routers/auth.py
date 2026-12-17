@@ -59,7 +59,8 @@ def register_patient(
             detail="Patient consent is required before collecting pre-consultation health data.",
         )
 
-    existing = db.query(User).filter(User.email == payload.email.lower()).first()
+    normalized_email = payload.email.strip().lower()
+    existing = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -67,7 +68,7 @@ def register_patient(
         )
 
     user = User(
-        email=payload.email.lower(),
+        email=normalized_email,
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
         role="patient",
@@ -76,19 +77,22 @@ def register_patient(
     db.add(user)
     db.flush()
 
-    max_patient_id = db.query(func.max(Patient.id)).scalar() or 0
-    uhid = f"CB-2026-{max_patient_id + 1:04d}"
+    next_num = (db.query(func.max(Patient.id)).scalar() or 0) + 1
+    uhid = f"CB-2026-{next_num:04d}"
+    while db.query(Patient.id).filter(Patient.uhid == uhid).first() is not None:
+        next_num += 1
+        uhid = f"CB-2026-{next_num:04d}"
 
     patient = Patient(
         user_id=user.id,
         uhid=uhid,
         full_name=payload.full_name.strip(),
         age=payload.age,
-        gender=payload.gender,
-        phone=payload.phone,
-        address=payload.address,
-        emergency_contact=payload.emergency_contact,
-        blood_group=payload.blood_group,
+        gender=payload.gender.strip(),
+        phone=payload.phone.strip(),
+        address=payload.address.strip() if payload.address else None,
+        emergency_contact=payload.emergency_contact.strip() if payload.emergency_contact else None,
+        blood_group=payload.blood_group.strip() if payload.blood_group else None,
     )
     db.add(patient)
     db.flush()
@@ -121,7 +125,8 @@ def register_patient(
 
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    normalized_email = payload.email.strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

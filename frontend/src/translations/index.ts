@@ -84,6 +84,8 @@ const en = {
   regFailed: 'Registration failed.',
   networkOrCorsErr:
     'Unable to reach CareBridge server (network or CORS blocked). Please wait a moment if the server is waking up and try again.',
+  serverWakingUp:
+    'Waking up CareBridge server (first connection after idle may take up to ~30 seconds)...',
   placeholderBloodGroup: 'e.g., O+',
   placeholderAddress: 'City / Locality',
   placeholderEmergency: 'Name & Phone',
@@ -517,6 +519,8 @@ const hi: Record<TranslationKey, string> = {
   regFailed: 'पंजीकरण विफल रहा।',
   networkOrCorsErr:
     'CareBridge सर्वर से संपर्क नहीं हो सका (नेटवर्क या CORS त्रुटि)। यदि सर्वर प्रारंभ हो रहा है तो कृपया थोड़ा प्रतीक्षा कर पुनः प्रयास करें।',
+  serverWakingUp:
+    'CareBridge सर्वर प्रारंभ हो रहा है (निष्क्रियता के बाद पहला कनेक्शन ~30 सेकंड तक ले सकता है)...',
   placeholderBloodGroup: 'उदा., O+',
   placeholderAddress: 'शहर / क्षेत्र',
   placeholderEmergency: 'नाम और फ़ोन नंबर',

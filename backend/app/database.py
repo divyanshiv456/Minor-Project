@@ -4,14 +4,22 @@ from app.utils.config import get_settings
 
 settings = get_settings()
 
+db_url = (settings.DATABASE_URL or "").strip()
+if db_url.startswith("postgres://"):
+    db_url = "postgresql://" + db_url[len("postgres://") :]
+
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+engine_kwargs = {"future": True}
+if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
+else:
+    engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_recycle"] = 300
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    db_url,
     connect_args=connect_args,
-    future=True,
+    **engine_kwargs,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
@@ -58,7 +66,7 @@ def ensure_schema_migrations() -> None:
 
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
-        if settings.DATABASE_URL.startswith("sqlite"):
+        if db_url.startswith("sqlite"):
             cols = [
                 row[1]
                 for row in conn.execute(text("PRAGMA table_info(extracted_medical_data)")).fetchall()

@@ -51,7 +51,7 @@ const DEMO_ACCOUNTS: Array<{
 ];
 
 export const Login: React.FC = () => {
-  const { login } = useAuth();
+  const { login, serverWaking } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
@@ -148,6 +148,11 @@ export const Login: React.FC = () => {
             <h2 className="text-xl font-bold text-navy-900">{t('loginTitle')}</h2>
             <p className="text-sm text-slate-500 mt-1">{t('loginSubtitle')}</p>
 
+            {serverWaking && (
+              <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                {t('serverWakingUp')}
+              </div>
+            )}
             {error && (
               <div className="mt-4 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
                 {error}
